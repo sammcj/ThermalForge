@@ -199,6 +199,9 @@ public final class ThermalMonitor {
             fansCurrentlyRunning = false
             sustainedAboveCount = 0
             tickCounter = 0
+            // The switch drops state to idle and hands the fans to the new curve; a
+            // latch left over from a trip would stop the governor tripping again.
+            safetyGovernor.clearLatch()
 
             if profile.id == "smart" {
                 // Reset Smart state and reload calibration data

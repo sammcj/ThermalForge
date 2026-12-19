@@ -183,6 +183,26 @@ struct ThermalMonitorHandbackTests {
         #expect(rec.commands.isEmpty)
     }
 
+    @Test("switching profile mid-trip clears the safety latch, so a still-hot machine trips again")
+    func profileSwitchClearsSafetyLatch() {
+        let script = StatusScript(mode: "manual", temp: 125)
+        let rec = Recorder()
+        let m = makeMonitor(profile: .balanced, script: script, rec: rec)
+        let maxCount = { rec.commands.filter { $0 == .setMax }.count }
+
+        // Ramp (sustained trigger), then the 118°C backstop (10s). The governor's
+        // elapsed time is floored at 50ms a tick, so 400 fast ticks cover both.
+        for _ in 0..<400 { tick(m) }
+        #expect(maxCount() == 1)
+
+        // Still latched from the trip, a new profile would run its own curve at
+        // 125°C with nothing able to trip again until the latch cleared.
+        m.switchProfile(.performance)
+        m.queue.sync {}
+        for _ in 0..<400 { tick(m) }
+        #expect(maxCount() == 2)
+    }
+
     @Test("the handback watch is bounded: retries stop when it expires")
     func watchExpiresAndStopsRetrying() {
         let script = StatusScript()          // manual forever — daemon dead
