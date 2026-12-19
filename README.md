@@ -30,7 +30,7 @@ Tools like **Macs Fan Control** and **TG Pro** charge $15–$20 for fan control 
 | Thermal data logging (CSV) | **Yes** | No | Yes |
 | Process correlation in logs | **Yes** | No | No |
 | Sleep/wake re-apply | Yes | Yes | Yes |
-| Safety override (95°C) | **Yes — daemon-enforced, works with app closed** | No | Requires manual setup |
+| Safety override | **Yes — daemon-enforced, works with app closed** | No | Requires manual setup |
 | Crash recovery (heartbeat watchdog) | **Yes — daemon-enforced, hands fans back to Apple** | Reverts on quit only | Override removes macOS safety |
 | Open source | **Yes** | No | No |
 | Price | **Free** | $15 | $20 |
@@ -50,7 +50,7 @@ Tools like **Macs Fan Control** and **TG Pro** charge $15–$20 for fan control 
 - Thermal logging — CSV + JSON data export with process correlation for research
 - Automatic fan re-apply after sleep/wake
 - Fahrenheit / Celsius toggle
-- Safety override: the background daemon forces fans to maximum if a critical sensor crosses 95°C while a manual hold is keeping them too low — enforced in the daemon, so it works even with the menu bar app closed
+- Safety override: while a manual hold keeps the fans low, the background daemon forces them to maximum if macOS reports serious or critical thermal pressure, fair pressure for 30s, or a sensor stays past its backstop (second-hottest CPU/GPU sensor at 118°C for 10s, board at 95°C for 30s, battery at 50°C for 60s). After 3 trips in 10 minutes it leaves the fans with Apple. It runs in the daemon, so it works with the menu bar app closed
 - Crash recovery: the daemon's heartbeat watchdog resets fans to Apple defaults if the app dies, even while a thermal safety override is active. Apple's own fan control takes over, hot or not
 - Temperature anomaly detection: logs instant spikes (>5°C in 2s) and sustained changes (>10°C in 30s) with process capture
 - Privileged daemon — one-time sudo, zero password prompts after
@@ -103,12 +103,12 @@ Give it any other `id` instead and it appears as an additional profile alongside
 Every `curve` field is required. A file is skipped, and the reason written to the app's log in `~/Library/Logs/ThermalForge/`, when it can't be read or decoded, claims the reserved `silent` or `smart` id (the code branches on both by id), or describes a curve that can't be used. The built-in stays in place when that happens. A usable curve needs:
 
 - `stopTemp` between 20°C and 90°C, and `startTemp` at least 5°C above it — the project's hysteresis rule, since start/stop cycling is the main cause of fan bearing wear
-- `startTemp` below and `ceilingTemp` no higher than the 95°C safety threshold, so the profile is reachable before the override fires
+- `startTemp` below and `ceilingTemp` no higher than 95°C
 - `ceilingTemp` above `startTemp`, or equal to it when `instantEngage` is set
 - `maxRPMPercent` in 0–1, positive ramp rates, `sustainedTriggerSec` of 0–300
 - `alwaysOn` off, since it would hold the fans at a fixed speed and never hand them back
 
-The 95°C safety override and the daemon's crash watchdog apply to custom profiles exactly as they do to the built-ins — they're enforced in the daemon, which knows nothing about profiles.
+The safety override and the daemon's crash watchdog apply to custom profiles exactly as they do to the built-ins — they're enforced in the daemon, which knows nothing about profiles.
 
 ## Install
 
@@ -149,7 +149,7 @@ ThermalForge controls fans through a background daemon, and 0.2.0 locks down how
 
 - **Private control socket.** The daemon listens on `/var/run/thermalforge.sock`, mode `0600`, owned by the user who ran `sudo thermalforge install`. Only that user and root can send fan commands — no other local account can drive your fans.
 - **Structured, versioned protocol.** The CLI, app, and daemon speak a size-capped, versioned message format. Oversized or malformed input is rejected rather than parsed, and a version mismatch surfaces as an "Update needed" prompt instead of silent divergence.
-- **Safety enforced in the daemon.** RPM requests above a fan's maximum are clamped in the daemon, not just the app. Commands are rate-limited. A thermal floor forces fans to maximum if a critical sensor crosses 95°C while a manual hold is keeping them too low — and it runs in the background service, so it works even with the menu bar app closed.
+- **Safety enforced in the daemon.** RPM requests above a fan's maximum are clamped in the daemon, not just the app. Commands are rate-limited. A thermal floor forces fans to maximum when macOS reports thermal pressure, or a sensor stays past its backstop, while a manual hold is keeping them low. It runs in the background service, so it works even with the menu bar app closed.
 - **Robust connection handling.** Connections are handled concurrently, bounded, and timed out, so a stuck or slow client can't stall fan control.
 
 ## Smart Profile
@@ -185,7 +185,7 @@ Apple doesn't do this because silence sells in store demos and most users never 
 ### FAQ
 
 **What if ThermalForge closes during normal use?**
-The daemon's heartbeat watchdog detects the app is gone within 15 seconds and resets fans to Apple defaults. On next launch, the app syncs to whatever the daemon is currently holding rather than forcing a reset — so a hold you set deliberately (e.g. `sudo thermalforge max`) survives. If a thermal safety override is active when the app dies, the watchdog keeps fans at maximum and defers the reset until the machine has cooled below the safety threshold — it never drops fans back to auto while the machine is hot.
+The daemon's heartbeat watchdog detects the app is gone within 15 seconds and resets fans to Apple defaults. On next launch, the app syncs to whatever the daemon is currently holding rather than forcing a reset — so a hold you set deliberately (e.g. `sudo thermalforge max`) survives. The reset also happens during a safety override, because Apple's own fan control is the safe default on a hot machine.
 
 ### Resets and troubleshooting
 
