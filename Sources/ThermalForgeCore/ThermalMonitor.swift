@@ -95,6 +95,9 @@ public final class ThermalMonitor {
     /// daemon. Internal for unit tests.
     static let handsOffRetryCadence = 10
 
+    /// Default length of a handback watch.
+    public static let handbackWatchSeconds: Float = 10
+
     /// Ticks remaining in an armed handback watch (see armHandbackWatch).
     private var handbackTicksLeft = 0
     private var sustainedAboveCount = 0
@@ -176,7 +179,7 @@ public final class ThermalMonitor {
     /// instead of assuming it from our own bookkeeping, retrying resetAuto
     /// while any fan still reads manual. Bounded, so a dead daemon or an
     /// external tool legitimately holding manual is never fought forever.
-    public func armHandbackWatch(seconds: Float = 10) {
+    public func armHandbackWatch(seconds: Float = ThermalMonitor.handbackWatchSeconds) {
         queue.async { [self] in
             handbackTicksLeft = Int(seconds / tickInterval)
         }
@@ -479,6 +482,16 @@ public final class ThermalMonitor {
         // resetAuto (rate-limited) — also catching a re-pin that lands after
         // the hardware briefly confirmed auto.
         if curve.handsOff {
+            // A hold placed while hands-off (a safety override) is ours to
+            // release once it ends; the watch then confirms it like a switch.
+            if fansCurrentlyRunning {
+                applyCommand(.resetAuto)
+                fansCurrentlyRunning = false
+                lastAppliedRPMPercent = 0
+                state = .idle
+                handbackTicksLeft = Int(Self.handbackWatchSeconds / tickInterval)
+                return
+            }
             let watching = handbackTicksLeft > 0
             if watching { handbackTicksLeft -= 1 }
             if watching, status.fans.contains(where: { $0.mode == "manual" }) {

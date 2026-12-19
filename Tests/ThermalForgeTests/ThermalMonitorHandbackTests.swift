@@ -46,11 +46,16 @@ struct ThermalMonitorHandbackTests {
     final class StatusScript: @unchecked Sendable {
         private let lock = NSLock()
         private var _mode: String
-        private let temp: Float
+        private var _temp: Float
 
         init(mode: String = "manual", temp: Float = 85) {
             _mode = mode
-            self.temp = temp
+            _temp = temp
+        }
+
+        var temp: Float {
+            get { lock.lock(); defer { lock.unlock() }; return _temp }
+            set { lock.lock(); defer { lock.unlock() }; _temp = newValue }
         }
 
         var mode: String {
@@ -164,6 +169,32 @@ struct ThermalMonitorHandbackTests {
 
         for _ in 0..<15 { tick(m) }
         #expect(rec.commands.isEmpty)
+    }
+
+    @Test("a safety override in a hands-off profile is handed back once it clears")
+    func safetyOverrideInHandsOffIsReleased() {
+        let script = StatusScript(mode: "manual", temp: 97)
+        let rec = Recorder()
+        let m = makeMonitor(profile: .silent, script: script, rec: rec)
+
+        tick(m)
+        #expect(rec.commands == [.setMax])
+
+        // Cooled past the hysteresis band: the max hold must be released.
+        script.temp = 70
+        tick(m)
+        #expect(rec.resetAutoCount == 1)
+
+        // The release is confirmed like any handback: retried while manual…
+        for _ in 0..<(ThermalMonitor.handsOffRetryCadence + 2) { tick(m) }
+        #expect(rec.resetAutoCount >= 2)
+
+        // …and quiet once the hardware reads auto.
+        script.mode = "auto"
+        tick(m)
+        let settled = rec.commands.count
+        for _ in 0..<15 { tick(m) }
+        #expect(rec.commands.count == settled)
     }
 
     @Test("the handback watch is bounded: retries stop when it expires")
