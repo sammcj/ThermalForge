@@ -464,8 +464,8 @@ public final class DaemonServer: @unchecked Sendable {
     /// governor's persistence windows are seconds, not ticks).
     private var lastThermalTick: Date?
     /// A temperature sampler injected by tests. When nil, the floor reads the SMC
-    /// safety keys itself — per key under smcLock — so tests can inject a reading
-    /// and production runs without head-of-line blocking in production.
+    /// safety keys itself, per key under smcLock, so a sweep never head-of-line
+    /// blocks a fan command.
     private let injectedSampler: (() -> Float?)?
 
     /// Phase 4 connection layer (concurrent bounded accept + framed I/O), created in run().
@@ -837,9 +837,11 @@ public final class DaemonServer: @unchecked Sendable {
             // restore.
             smcLock.lock()
             let ok = (try? fanControl.setMax()) != nil
+            // Set the flag before releasing smcLock: a request or wake re-apply waiting
+            // on the lock reads it and must not write a low hold over max.
+            if ok { stateLock.lock(); safetySuspended = true; stateLock.unlock() }
             smcLock.unlock()
             guard ok else { return }
-            stateLock.lock(); safetySuspended = true; stateLock.unlock()
             DaemonLog.notice("ThermalForge daemon: thermal floor engaged — \(reason); fans held at max (was \(heldCommand ?? "none"))")
 
         case .restore(let reason):
