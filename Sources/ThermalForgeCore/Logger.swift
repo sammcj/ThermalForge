@@ -34,7 +34,23 @@ enum RootLog {
 }
 
 public final class TFLogger {
-    public static let shared = TFLogger()
+    /// Under a test runner the shared logger writes to a temporary folder: tests drive
+    /// the monitor through real safety and fan paths, and must neither add lines to
+    /// the user's log nor prune it.
+    public static let shared: TFLogger = {
+        let info = ProcessInfo.processInfo
+        guard isTestProcess(arguments: info.arguments, environment: info.environment) else {
+            return TFLogger()
+        }
+        return TFLogger(home: FileManager.default.temporaryDirectory.appendingPathComponent("ThermalForgeTests"))
+    }()
+
+    /// SwiftPM (XCTest and Swift Testing) and Xcode both load tests from a .xctest bundle.
+    static func isTestProcess(arguments: [String], environment: [String: String]) -> Bool {
+        environment["XCTestBundlePath"] != nil
+            || environment["XCTestConfigurationFilePath"] != nil
+            || arguments.contains { $0.contains(".xctest") }
+    }
 
     /// Where this process's messages go, decided once from its effective user.
     enum Destination: Equatable {

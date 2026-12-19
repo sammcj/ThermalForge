@@ -32,6 +32,26 @@ struct RootLoggingTests {
                 == .files(URL(fileURLWithPath: "/Users/example/Library/Logs/ThermalForge")))
     }
 
+    @Test("A test runner is recognised from its .xctest bundle; the app and CLI are not")
+    func testProcessDetection() {
+        #expect(TFLogger.isTestProcess(
+            arguments: ["/usr/libexec/swift/pm/swiftpm-testing-helper", "--test-bundle-path",
+                        "/x/.build/debug/ThermalForgePackageTests.xctest/Contents/MacOS/ThermalForgePackageTests"],
+            environment: [:]))
+        #expect(TFLogger.isTestProcess(arguments: ["/usr/bin/xctest"],
+                                       environment: ["XCTestBundlePath": "/x/Foo.xctest"]))
+        #expect(!TFLogger.isTestProcess(
+            arguments: ["/Applications/ThermalForge.app/Contents/MacOS/ThermalForgeApp"], environment: [:]))
+        #expect(!TFLogger.isTestProcess(arguments: ["/usr/local/bin/thermalforge", "status"], environment: [:]))
+    }
+
+    @Test("Under test, the shared logger stays out of the user's real log folder")
+    func sharedLoggerAvoidsRealLogs() {
+        let real = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/ThermalForge").standardizedFileURL.path
+        #expect(!TFLogger.shared.directory.standardizedFileURL.path.hasPrefix(real))
+    }
+
     @Test("As root, logging creates nothing under the home folder")
     func rootCreatesNoFiles() throws {
         let home = try tempHome()
