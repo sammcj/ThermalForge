@@ -152,7 +152,7 @@ public struct FanProfile: Codable, Identifiable, Equatable {
         ///
         /// The curve runs from 0, so on hardware whose minimum RPM is a large fraction of
         /// its maximum the lower part of the band sits below what the fan can turn and the
-        /// caller clamps it to minimum. See `ThermalMonitor.commandedPercent`.
+        /// caller clamps it to minimum.
         public func targetPercent(at temp: Float, fansCurrentlyRunning: Bool) -> Float? {
             // Always-on profiles ignore temperature
             if alwaysOn { return maxRPMPercent }
