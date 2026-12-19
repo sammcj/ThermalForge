@@ -171,30 +171,16 @@ struct ThermalMonitorHandbackTests {
         #expect(rec.commands.isEmpty)
     }
 
-    @Test("a safety override in a hands-off profile is handed back once it clears")
-    func safetyOverrideInHandsOffIsReleased() {
-        let script = StatusScript(mode: "manual", temp: 97)
+    @Test("a hands-off profile never takes the fans, even when hot: they stay with Apple")
+    func handsOffNeverOverridesWhenHot() {
+        // The safety governor only guards a hold of ours. In Silent the fans are
+        // Apple's, and Apple's own thermal management is the protection.
+        let script = StatusScript(mode: "auto", temp: 125)
         let rec = Recorder()
         let m = makeMonitor(profile: .silent, script: script, rec: rec)
 
-        tick(m)
-        #expect(rec.commands == [.setMax])
-
-        // Cooled past the hysteresis band: the max hold must be released.
-        script.temp = 70
-        tick(m)
-        #expect(rec.resetAutoCount == 1)
-
-        // The release is confirmed like any handback: retried while manual…
-        for _ in 0..<(ThermalMonitor.handsOffRetryCadence + 2) { tick(m) }
-        #expect(rec.resetAutoCount >= 2)
-
-        // …and quiet once the hardware reads auto.
-        script.mode = "auto"
-        tick(m)
-        let settled = rec.commands.count
-        for _ in 0..<15 { tick(m) }
-        #expect(rec.commands.count == settled)
+        for _ in 0..<300 { tick(m) }
+        #expect(rec.commands.isEmpty)
     }
 
     @Test("the handback watch is bounded: retries stop when it expires")
