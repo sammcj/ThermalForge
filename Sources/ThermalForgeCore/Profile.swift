@@ -126,8 +126,8 @@ public struct FanProfile: Codable, Identifiable, Equatable, Sendable {
                 return "ceilingTemp \(ceilingTemp)°C leaves no proportional zone above "
                     + "startTemp \(startTemp)°C"
             }
-            // A ceiling past the safety threshold is unreachable — the 95°C override fires
-            // first, so the profile would never reach its own cap.
+            // Profiles cap at 95°C, so a curve reaches full speed before the hardware
+            // runs that hot.
             if ceilingTemp > FanProfile.safetyTempThreshold {
                 return "ceilingTemp \(ceilingTemp)°C is above the "
                     + "\(Int(FanProfile.safetyTempThreshold))°C safety threshold"
@@ -390,7 +390,8 @@ extension FanProfile {
 // MARK: - Safety
 
 extension FanProfile {
-    /// Hard safety threshold — overrides any profile
+    /// Upper limit for a profile's startTemp and ceilingTemp. Validation only: the
+    /// safety override is SafetyGovernor.
     public static let safetyTempThreshold: Float = 95.0
     /// Hysteresis deadband to prevent oscillation
     public static let hysteresisDegrees: Float = 5.0

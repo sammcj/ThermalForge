@@ -56,10 +56,8 @@ public struct ThermalStatus: Encodable {
 }
 
 extension ThermalStatus {
-    /// Peak of the CPU (`TC`/`Tp`) and GPU (`TG`/`Tg`) sensors — the temperature the
-    /// thermal safety floor watches. Single source of truth so the client
-    /// `ThermalMonitor` and the daemon's floor read the identical value; mirroring
-    /// can't drift because it's the same code.
+    /// Peak of the CPU (`TC`/`Tp`) and GPU (`TG`/`Tg`) sensors, which drives the fan
+    /// curves. The safety governor reads `safetySamples` instead.
     public var safetyPeakTemp: Float {
         func peak(_ prefixes: [String]) -> Float {
             temperatures.filter { key, _ in prefixes.contains { key.hasPrefix($0) } }

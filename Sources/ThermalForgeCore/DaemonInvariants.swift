@@ -88,8 +88,6 @@ public enum HeartbeatWatchdog {
     }
 }
 
-/// What the daemon does on SIGTERM (a bootout, or a manual kill): release the
-/// fans only if it was controlling them, so it never touches fans it doesn't own.
 /// Whether the delayed post-wake re-apply may still run. The hold is captured at wake
 /// and applied 2s later; by then a client may have released or replaced it, or the
 /// safety governor may hold the fans at max. Replaying a stale capture would pin the
@@ -100,6 +98,8 @@ public enum WakeReapply {
     }
 }
 
+/// What the daemon does on SIGTERM (a bootout, or a manual kill): release the
+/// fans only if it was controlling them, so it never touches fans it doesn't own.
 public enum DaemonShutdown {
     public static func releasesFans(holding: Bool, safetySuspended: Bool) -> Bool {
         holding || safetySuspended

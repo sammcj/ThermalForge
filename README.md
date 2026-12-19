@@ -50,7 +50,7 @@ Tools like **Macs Fan Control** and **TG Pro** charge $15–$20 for fan control 
 - Thermal logging — CSV + JSON data export with process correlation for research
 - Automatic fan re-apply after sleep/wake
 - Fahrenheit / Celsius toggle
-- Safety override: while a manual hold keeps the fans low, the background daemon forces them to maximum if macOS reports serious or critical thermal pressure, fair pressure for 30s, or a sensor stays past its backstop (second-hottest CPU/GPU sensor at 118°C for 10s, board at 95°C for 30s, battery at 50°C for 60s). After 3 trips in 10 minutes it leaves the fans with Apple. It runs in the daemon, so it works with the menu bar app closed
+- Safety override: while a manual hold keeps the fans low, the background daemon forces them to maximum if macOS reports serious or critical thermal pressure, fair pressure for 30s, or a sensor stays past its backstop (second-hottest CPU/GPU sensor at 118°C for 10s, board at 95°C for 30s, battery at 50°C for 60s). After 3 trips in 10 minutes it stops forcing max. The daemon leaves the fans with Apple, and the menu bar app returns to its profile. It runs in the daemon, so it works with the menu bar app closed
 - Crash recovery: the daemon's heartbeat watchdog resets fans to Apple defaults if the app dies, even while a thermal safety override is active. Apple's own fan control takes over, hot or not
 - Temperature anomaly detection: logs instant spikes (>5°C in 2s) and sustained changes (>10°C in 30s) with process capture
 - Privileged daemon — one-time sudo, zero password prompts after
