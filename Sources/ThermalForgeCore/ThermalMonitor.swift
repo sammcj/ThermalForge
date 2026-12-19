@@ -451,7 +451,9 @@ public final class ThermalMonitor {
         let rampDown = activeProfile.curve.rampDownPerSec * tickInterval
 
         if targetPct > lastAppliedRPMPercent {
-            targetPct = min(targetPct, lastAppliedRPMPercent + rampUp)
+            // Fans can't turn below their minimum: ramp from there, or every
+            // step below it resends the same minimum RPM.
+            targetPct = min(targetPct, max(lastAppliedRPMPercent, minPct) + rampUp)
         } else if targetPct < lastAppliedRPMPercent {
             targetPct = max(targetPct, lastAppliedRPMPercent - rampDown)
         }
@@ -567,8 +569,9 @@ public final class ThermalMonitor {
 
         if targetPct > lastAppliedRPMPercent {
             if !curve.instantEngage {
-                // Governed ramp-up
-                targetPct = min(targetPct, lastAppliedRPMPercent + rampUp)
+                // Governed ramp-up, from the fans' minimum: below it every
+                // step resends the same minimum RPM.
+                targetPct = min(targetPct, max(lastAppliedRPMPercent, minRPM / maxRPM) + rampUp)
             }
             // instantEngage: skip governor, jump directly to target
         } else if targetPct < lastAppliedRPMPercent {

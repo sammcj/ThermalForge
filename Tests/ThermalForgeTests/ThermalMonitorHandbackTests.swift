@@ -203,6 +203,20 @@ struct ThermalMonitorHandbackTests {
         #expect(maxCount() == 2)
     }
 
+    @Test("fans start at their minimum RPM, not by resending it while a sub-minimum ramp climbs")
+    func rampStartsAtMinimum() {
+        let script = StatusScript(mode: "auto", temp: 85)
+        let rec = Recorder()
+        let m = makeMonitor(profile: .balanced, script: script, rec: rec)
+
+        for _ in 0..<120 { tick(m) }   // past Balanced's 8s sustained trigger
+        let rpms = rec.commands.compactMap { cmd -> Float? in
+            if case .setRPM(let rpm) = cmd { return rpm } else { return nil }
+        }
+        #expect(!rpms.isEmpty)
+        #expect(rpms.filter { $0 <= 2317 }.count <= 1)   // the script's minRPM
+    }
+
     @Test("the handback watch is bounded: retries stop when it expires")
     func watchExpiresAndStopsRetrying() {
         let script = StatusScript()          // manual forever — daemon dead
