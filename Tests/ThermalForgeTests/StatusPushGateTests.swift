@@ -47,6 +47,17 @@ struct StatusPushGateTests {
         #expect(push(&gate, tick: 15, profileID: "silent", state: .idle))
     }
 
+    @Test("a tick counter reset pushes instead of waiting out the old anchor")
+    func counterReset() {
+        var gate = StatusPushGate(intervalTicks: 10)
+        #expect(push(&gate, tick: 72_000, profileID: "silent", state: .idle))
+        // switchProfile zeroes tickCounter. Re-selecting the active profile is no
+        // visible change, so only the cadence can push.
+        #expect(push(&gate, tick: 0, profileID: "silent", state: .idle))
+        #expect(!push(&gate, tick: 1, profileID: "silent", state: .idle))
+        #expect(push(&gate, tick: 10, profileID: "silent", state: .idle))
+    }
+
     @Test("a monitor-state change pushes immediately")
     func stateChange() {
         var gate = StatusPushGate(intervalTicks: 10)

@@ -36,7 +36,9 @@ public struct StatusPushGate {
     /// visible identity (profile, state) changed since the last push — a
     /// switch or a safety transition must not wait out the interval.
     public mutating func shouldPush(tick: Int, profileID: String, state: MonitorState) -> Bool {
-        let cadenceDue = lastPushedTick.map { tick - $0 >= intervalTicks } ?? true
+        // A tick behind the anchor means the monitor reset its counter
+        // (switchProfile); waiting for it to catch up would freeze the UI.
+        let cadenceDue = lastPushedTick.map { tick < $0 || tick - $0 >= intervalTicks } ?? true
         let visibleChange = profileID != lastPushedProfileID || state != lastPushedState
         guard cadenceDue || visibleChange else { return false }
         lastPushedTick = tick
