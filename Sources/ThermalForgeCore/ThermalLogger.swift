@@ -71,7 +71,7 @@ public final class ThermalLogger {
         sysctlbyname("hw.model", nil, &sysSize, nil, 0)
         var modelBuf = [CChar](repeating: 0, count: max(sysSize, 1))
         sysctlbyname("hw.model", &modelBuf, &sysSize, nil, 0)
-        let machine = String(cString: modelBuf)
+        let machine = String(decoding: modelBuf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         let osVersion = ProcessInfo.processInfo.operatingSystemVersionString
 
         let fanCount = (try? fanControl.fanCount()) ?? 0

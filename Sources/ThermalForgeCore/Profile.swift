@@ -20,7 +20,7 @@ import Foundation
 // MARK: - Curve Shape
 
 /// How the profile maps temperature position to fan speed in the proportional zone.
-public enum CurveShape: String, Codable, Equatable {
+public enum CurveShape: String, Codable, Equatable, Sendable {
     /// pos * max — direct proportional response
     case linear
     /// pos² * max — quiet start, accelerates with heat
@@ -33,13 +33,13 @@ public enum CurveShape: String, Codable, Equatable {
 
 // MARK: - Profile Model
 
-public struct FanProfile: Codable, Identifiable, Equatable {
+public struct FanProfile: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let curve: Curve
 
     /// Defines how the profile maps temperature to fan speed.
-    public struct Curve: Codable, Equatable {
+    public struct Curve: Codable, Equatable, Sendable {
         /// Below this temperature, fans turn off (return to Apple auto).
         /// Must be at least 5°C below startTemp for hysteresis.
         public let stopTemp: Float
@@ -204,7 +204,7 @@ public struct FanProfile: Codable, Identifiable, Equatable {
     }
 
     // Legacy support — old profiles used triggers/fanBehavior
-    public struct Triggers: Codable, Equatable {
+    public struct Triggers: Codable, Equatable, Sendable {
         public let cpuTemp: Float?
         public let gpuTemp: Float?
         public let memPressure: Float?
@@ -212,10 +212,10 @@ public struct FanProfile: Codable, Identifiable, Equatable {
             self.cpuTemp = cpuTemp; self.gpuTemp = gpuTemp; self.memPressure = memPressure
         }
     }
-    public struct FanBehavior: Codable, Equatable {
+    public struct FanBehavior: Codable, Equatable, Sendable {
         public let mode: Mode
         public let rpmPercent: Float
-        public enum Mode: String, Codable, Equatable { case auto, manual }
+        public enum Mode: String, Codable, Equatable, Sendable { case auto, manual }
         public init(mode: Mode, rpmPercent: Float) { self.mode = mode; self.rpmPercent = rpmPercent }
     }
 }

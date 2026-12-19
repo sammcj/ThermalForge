@@ -33,7 +33,9 @@ enum RootLog {
     }
 }
 
-public final class TFLogger {
+/// `@unchecked Sendable`: file writes and clearAll serialise on `lock`, and
+/// `unifiedLogSink` is only replaced by tests, on their own instance, before use.
+public final class TFLogger: @unchecked Sendable {
     /// Under a test runner the shared logger writes to a temporary folder: tests drive
     /// the monitor through real safety and fan paths, and must neither add lines to
     /// the user's log nor prune it.
@@ -76,7 +78,7 @@ public final class TFLogger {
     private let dateFormatter: DateFormatter
 
     /// How many days of logs to keep. Default 7.
-    public var retentionDays: Int = 7
+    public let retentionDays: Int = 7
 
     /// Current day's log file (computed from today's date)
     private var currentLogFile: URL {

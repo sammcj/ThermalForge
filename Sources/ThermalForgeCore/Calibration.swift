@@ -266,7 +266,9 @@ public enum CalibrationStressType: String, CaseIterable {
 
 // MARK: - Calibration Runner
 
-public final class CalibrationRunner {
+/// `@unchecked Sendable`: a run drives one thread; the stress threads it starts share
+/// only `stressRunning` (under stressLock) and GPU objects set before they start.
+public final class CalibrationRunner: @unchecked Sendable {
     private let fanControl: FanControl
     private let mode: CalibrationMode
     private let stressType: CalibrationStressType
@@ -409,7 +411,7 @@ public final class CalibrationRunner {
         sysctlbyname("hw.model", nil, &sysSize, nil, 0)
         var modelBuf = [CChar](repeating: 0, count: Swift.max(sysSize, 1))
         sysctlbyname("hw.model", &modelBuf, &sysSize, nil, 0)
-        let machine = String(cString: modelBuf)
+        let machine = String(decoding: modelBuf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 
         let levels = Self.fanLevels(minPct: minPct)
         log("Mode: \(mode.description)")

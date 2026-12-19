@@ -188,7 +188,8 @@ struct LaunchdControl {
     var teardownLimit: TimeInterval = 30
     var pollInterval: TimeInterval = 0.2
 
-    static let system = LaunchdControl(
+    /// Immutable, and its closures capture nothing, so sharing it across threads is safe.
+    nonisolated(unsafe) static let system = LaunchdControl(
         launchctl: { arguments in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
@@ -431,7 +432,9 @@ private enum HoldState {
 
 // MARK: - Daemon Server
 
-public final class DaemonServer {
+/// `@unchecked Sendable`: shared state is guarded by stateLock, smcLock, rateLock and
+/// governorLock (smcLock before stateLock when both are held).
+public final class DaemonServer: @unchecked Sendable {
     private let socketFD: Int32
     private let fanControl: FanControl
     /// uid of the controlling user (who ran `sudo thermalforge install`). The

@@ -18,8 +18,8 @@ import Darwin
 import Foundation
 
 /// Whose data this process reads and writes, and where.
-public struct UserDataLocation: Equatable {
-    public enum Kind: Equatable {
+public struct UserDataLocation: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
         /// Not root: the user's own home, as always.
         case currentUser
         /// Root under sudo: the home of the user who ran sudo, and what's created
@@ -30,7 +30,7 @@ public struct UserDataLocation: Equatable {
         case root
     }
 
-    public struct Owner: Equatable {
+    public struct Owner: Equatable, Sendable {
         public let uid: uid_t
         public let gid: gid_t
     }

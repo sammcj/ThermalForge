@@ -130,7 +130,6 @@ struct ThermalMonitorHandbackTests {
         rampThenSwitchToSilent(m, rec: rec)
         script.mode = "auto"                 // the switch's resetAuto landed fine
         tick(m)                              // hardware-confirmed settle, no send
-        let settled = rec.commands.count
         #expect(rec.resetAutoCount == 0)
 
         // The late ramp write lands NOW — after the confirmed auto. The watch

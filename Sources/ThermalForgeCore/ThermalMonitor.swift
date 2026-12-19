@@ -47,7 +47,9 @@ public enum MonitorState: Equatable {
 
 // MARK: - Thermal Monitor
 
-public final class ThermalMonitor {
+/// `@unchecked Sendable`: mutable state is confined to `queue`; callers read it only
+/// through `onUpdate`, and the callbacks are set before `start()`.
+public final class ThermalMonitor: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
 
     /// The monitor's work queue. Internal (not private) so unit tests can run
