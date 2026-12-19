@@ -216,6 +216,25 @@ struct ThermalMonitorHandbackTests {
         #expect(rpms.filter { $0 <= 2317 }.count <= 1)   // the script's minRPM
     }
 
+    @Test("switching profile during a safety override ramps down from max instead of dropping")
+    func switchDuringOverrideRampsDownFromMax() {
+        let script = StatusScript(mode: "manual", temp: 125)
+        let rec = Recorder()
+        let m = makeMonitor(profile: .balanced, script: script, rec: rec)
+        for _ in 0..<400 { tick(m) }
+        #expect(rec.commands.last == .setMax)
+
+        let before = rec.commands.count
+        m.switchProfile(.performance)
+        m.queue.sync {}
+        for _ in 0..<5 { tick(m) }
+        let firstAfter = rec.commands.dropFirst(before).compactMap { cmd -> Float? in
+            if case .setRPM(let rpm) = cmd { return rpm } else { return nil }
+        }.first
+        #expect(firstAfter != nil)
+        #expect((firstAfter ?? 0) > 7000)   // near the script's 7826 max, not its 2317 min
+    }
+
     @Test("the handback watch is bounded: retries stop when it expires")
     func watchExpiresAndStopsRetrying() {
         let script = StatusScript()          // manual forever — daemon dead

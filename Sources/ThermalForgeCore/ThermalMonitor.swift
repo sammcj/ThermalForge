@@ -196,9 +196,13 @@ public final class ThermalMonitor: @unchecked Sendable {
     /// Update the active profile.
     public func switchProfile(_ profile: FanProfile) {
         queue.async { [self] in
+            // Leaving a safety override for a profile that controls the fans: the new
+            // curve ramps down from max. Dropping to minimum would leave a hot machine
+            // under-cooled while the cleared governor needs 10-60s to trip again.
+            let fromOverride = state == .safetyOverride && !profile.curve.handsOff
             activeProfile = profile
-            lastAppliedRPMPercent = 0
-            fansCurrentlyRunning = false
+            lastAppliedRPMPercent = fromOverride ? 1.0 : 0
+            fansCurrentlyRunning = fromOverride
             sustainedAboveCount = 0
             tickCounter = 0
             // The switch drops state to idle and hands the fans to the new curve; a
@@ -229,8 +233,8 @@ public final class ThermalMonitor: @unchecked Sendable {
         guard let status = try? readStatus() else { return }
         latestStatus = status
 
-        // Peak CPU (TC/Tp) + GPU (TG/Tg) — the shared safety-floor sensor extraction,
-        // so the client monitor and the daemon's floor read the identical value.
+        // Peak CPU (TC/Tp) and GPU (TG/Tg) temperature, which drives the fan curves.
+        // Safety reads status.safetySamples below.
         let maxTemp = status.safetyPeakTemp
 
         // Monitor cadence: process capture + anomaly detection (every 2 seconds)
