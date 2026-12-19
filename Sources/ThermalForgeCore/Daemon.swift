@@ -452,7 +452,6 @@ public final class DaemonServer {
     /// Flood protection for SMC-writing verbs (`auto`/reset exempt). Guarded by rateLock.
     private var rateLimiter: RateLimiter
     private let rateLock = NSLock()
-    /// The thermal safety floor's decision logic (thresholds mirrored from FanProfile).
     /// Rebuilt safety governor: pressure-primary, calibrated per-class thresholds,
     /// and a release-to-system action instead of pinning fans to max (the old
     /// ThermalFloor over-triggered on M4-class machines — see SafetyGovernor).
@@ -462,8 +461,8 @@ public final class DaemonServer {
     /// governor's persistence windows are seconds, not ticks).
     private var lastThermalTick: Date?
     /// A temperature sampler injected by tests. When nil, the floor reads the SMC
-    /// safety keys itself — per key under smcLock — so it unit-tests via ThermalFloor
-    /// and runs without head-of-line blocking in production.
+    /// safety keys itself — per key under smcLock — so tests can inject a reading
+    /// and production runs without head-of-line blocking in production.
     private let injectedSampler: (() -> Float?)?
 
     /// Phase 4 connection layer (concurrent bounded accept + framed I/O), created in run().
@@ -782,20 +781,12 @@ public final class DaemonServer {
             if let t = injected() { return [SafetySample(key: "injected", celsius: t, sensorClass: .hotspot)] }
             return []
         }
-        let hotspot = Set(FanControl.hotspotSafetyKeys)
-        let structure = Set(FanControl.structureSafetyKeys)
-        let battery = Set(FanControl.batterySafetyKeys)
         var out: [SafetySample] = []
         for key in FanControl.safetyTemperatureKeys {
             smcLock.lock()
             let t = fanControl.readTemp(key)
             smcLock.unlock()
-            guard let t else { continue }
-            let cls: SafetySensorClass
-            if hotspot.contains(key) { cls = .hotspot }
-            else if structure.contains(key) { cls = .structure }
-            else if battery.contains(key) { cls = .battery }
-            else { continue }
+            guard let t, let cls = FanControl.safetyClassByKey[key] else { continue }
             out.append(SafetySample(key: key, celsius: t, sensorClass: cls))
         }
         return out

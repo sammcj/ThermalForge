@@ -74,19 +74,9 @@ extension ThermalStatus {
     /// snapshot. Only the keys the governor knows about are included; the rest of
     /// the snapshot is ignored. See `FanControl.safetyTemperatureKeys`.
     public var safetySamples: [SafetySample] {
-        let hotspot = Set(FanControl.hotspotSafetyKeys)
-        let structure = Set(FanControl.structureSafetyKeys)
-        let battery = Set(FanControl.batterySafetyKeys)
-        var out: [SafetySample] = []
-        for (key, celsius) in temperatures {
-            let cls: SafetySensorClass
-            if hotspot.contains(key) { cls = .hotspot }
-            else if structure.contains(key) { cls = .structure }
-            else if battery.contains(key) { cls = .battery }
-            else { continue }
-            out.append(SafetySample(key: key, celsius: celsius, sensorClass: cls))
+        temperatures.compactMap { key, celsius in
+            FanControl.safetyClassByKey[key].map { SafetySample(key: key, celsius: celsius, sensorClass: $0) }
         }
-        return out
     }
 }
 
@@ -416,6 +406,8 @@ public final class FanControl {
         "Te07", "Te08", "Te09", "Te0c", "Te0e", "Te0f", "Te0g", "Te0h", "Te0i",
         // GPU (flt — M1-M4, and ioft 8-byte — M5 Max)
         "Tg05", "Tg0D", "Tg0L", "Tg0T", "Tg0f", "Tg0j",
+        // Battery sensors under TG* names on M4 Max and M5 Max (upstream #63), not GPU.
+        // Kept for display; excluded from the safety hotspot class.
         "TG0B", "TG0H", "TG0V",
         // GPU — M6 (Mac mini Mac18,5). None of the keys above exist on M6, so no GPU temperature was shown.
         "Tg01", "Tg07", "Tg08", "Tg09", "Tg0a", "Tg0b", "Tg0c", "Tg0d",
@@ -440,7 +432,8 @@ public final class FanControl {
         thermalKeys.filter { key in ["TC", "Tp", "TG", "Tg"].contains { key.hasPrefix($0) } }
 
     /// Battery sensors that some Apple Silicon machines expose under TG* names. On
-    /// M4 Max these three are the battery, not the GPU (upstream issue #63), so they
+    /// M4 Max and M5 Max (Mac17,6, where they read the same as TB0T) these three are
+    /// the battery, not the GPU (upstream issue #63), so they
     /// are kept out of the hotspot class — a hot battery must never read as a hot die.
     public static let misnamedBatteryKeys: Set<String> = ["TG0B", "TG0H", "TG0V"]
 
@@ -460,6 +453,15 @@ public final class FanControl {
     /// Every key the safety governor reads each tick.
     public static let safetyTemperatureKeys: [String] =
         hotspotSafetyKeys + structureSafetyKeys + batterySafetyKeys
+
+    /// Each safety key's class, built once: the app classifies every 100ms tick.
+    public static let safetyClassByKey: [String: SafetySensorClass] = {
+        var table: [String: SafetySensorClass] = [:]
+        for key in hotspotSafetyKeys { table[key] = .hotspot }
+        for key in structureSafetyKeys { table[key] = .structure }
+        for key in batterySafetyKeys { table[key] = .battery }
+        return table
+    }()
 
     /// Read one temperature key, decoding by returned size (flt 4-byte or ioft 8-byte).
     /// nil if absent, wrong size, or out of the sane 0–150°C range. Does NOT lock — the
