@@ -39,39 +39,6 @@ public struct RateLimiter {
     }
 }
 
-/// The thermal safety floor's decision, given a sampled temperature and the current
-/// hold/suspension state. Thresholds are mirrored from `FanProfile` (read, not
-/// invented). The DaemonServer maps `.engage`/`.restore` onto SMC + `safetySuspended`.
-public struct ThermalFloor {
-    public let threshold: Float
-    public let clearBelow: Float
-
-    public init(threshold: Float = FanProfile.safetyTempThreshold,
-                hysteresis: Float = FanProfile.hysteresisDegrees) {
-        self.threshold = threshold
-        self.clearBelow = threshold - hysteresis
-    }
-
-    public enum Action: Equatable {
-        case none
-        case engage    // overheating while a below-max hold is active → override to max
-        case restore   // cooled below the hysteresis point → restore the hold (or auto)
-    }
-
-    /// - suspended: is the floor currently overriding fans to max?
-    /// - holdCommand: the active hold's command string, or nil for auto / no hold.
-    public func evaluate(temp: Float, holdCommand: String?, suspended: Bool) -> Action {
-        if suspended {
-            // Restore only once cooled past the hysteresis point; otherwise keep max.
-            return temp < clearBelow ? .restore : .none
-        }
-        // Engage only when overheating AND a hold pins fans below max. No hold (auto)
-        // or an already-max hold needs no override.
-        guard temp >= threshold, let cmd = holdCommand, cmd != "max" else { return .none }
-        return .engage
-    }
-}
-
 // MARK: - Daemon start and stop (#31)
 
 /// What a freshly started daemon does about the fans. It starts holding nothing,

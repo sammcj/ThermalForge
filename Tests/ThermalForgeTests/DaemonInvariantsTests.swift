@@ -53,38 +53,4 @@ struct DaemonInvariantsTests {
         for _ in 0..<1000 { if rl.allow(now: t) { allowed += 1 } }
         #expect(allowed == 20)
     }
-
-    // MARK: - Thermal floor decision
-
-    @Test("engages only when overheating AND a below-max hold is active")
-    func thermalFloorEngage() {
-        let floor = ThermalFloor()   // 95 / 90 from FanProfile
-        #expect(floor.evaluate(temp: 95, holdCommand: "set 2000", suspended: false) == .engage)
-        #expect(floor.evaluate(temp: 96, holdCommand: "setfan 1 1500", suspended: false) == .engage)
-        // No hold (auto) → Apple's auto + client monitor own it.
-        #expect(floor.evaluate(temp: 99, holdCommand: nil, suspended: false) == .none)
-        // Already max → nothing to override.
-        #expect(floor.evaluate(temp: 99, holdCommand: "max", suspended: false) == .none)
-        // Below threshold → none.
-        #expect(floor.evaluate(temp: 94.9, holdCommand: "set 2000", suspended: false) == .none)
-    }
-
-    @Test("restores only after cooling past the hysteresis point")
-    func thermalFloorRestoreHysteresis() {
-        let floor = ThermalFloor()
-        // Still in the 90–95 band → keep max.
-        #expect(floor.evaluate(temp: 95, holdCommand: "set 2000", suspended: true) == .none)
-        #expect(floor.evaluate(temp: 91, holdCommand: "set 2000", suspended: true) == .none)
-        // Cooled below 90 → restore.
-        #expect(floor.evaluate(temp: 89.9, holdCommand: "set 2000", suspended: true) == .restore)
-        // Restore fires even with the hold cleared (dead app) — daemon then goes to auto.
-        #expect(floor.evaluate(temp: 80, holdCommand: nil, suspended: true) == .restore)
-    }
-
-    @Test("thresholds mirror FanProfile, not hardcoded numbers")
-    func thermalFloorThresholdsMirrorProfile() {
-        let floor = ThermalFloor()
-        #expect(floor.threshold == FanProfile.safetyTempThreshold)
-        #expect(floor.clearBelow == FanProfile.safetyTempThreshold - FanProfile.hysteresisDegrees)
-    }
 }
