@@ -919,8 +919,18 @@ public final class DaemonServer {
 
         // Delay slightly — SMC needs a moment after wake
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2.0) { [self] in
+            // smcLock then stateLock, the same order as request handling, so a client
+            // command can't change the hold between this check and the write.
             smcLock.lock()
             defer { smcLock.unlock() }
+            stateLock.lock()
+            let current = hold.command
+            let suspended = safetySuspended
+            stateLock.unlock()
+            guard WakeReapply.shouldApply(captured: command, current: current, safetySuspended: suspended) else {
+                DaemonLog.notice("ThermalForge daemon: hold changed during the wake delay; not re-applying \(command)")
+                return
+            }
             do {
                 try applyCommandString(command)
                 DaemonLog.notice("ThermalForge daemon: re-applied after wake")

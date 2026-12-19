@@ -53,4 +53,17 @@ struct DaemonInvariantsTests {
         for _ in 0..<1000 { if rl.allow(now: t) { allowed += 1 } }
         #expect(allowed == 20)
     }
+
+    // MARK: - Wake re-apply
+
+    @Test("a wake re-apply runs only if the captured hold is still current and not suspended")
+    func wakeReapplyRechecksHold() {
+        #expect(WakeReapply.shouldApply(captured: "set 2000", current: "set 2000", safetySuspended: false))
+        // Released during the 2s delay (e.g. Smart sent auto): replaying would pin the fans.
+        #expect(!WakeReapply.shouldApply(captured: "set 2000", current: nil, safetySuspended: false))
+        // Replaced by a newer hold: the newer one is already applied.
+        #expect(!WakeReapply.shouldApply(captured: "set 2000", current: "set 3000", safetySuspended: false))
+        // Governor holds the fans at max: replaying would drop them while hot.
+        #expect(!WakeReapply.shouldApply(captured: "set 2000", current: "set 2000", safetySuspended: true))
+    }
 }
