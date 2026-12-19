@@ -79,6 +79,20 @@ struct FanCommandPumpTests {
         #expect(out == [.setRPM(1000), .setRPM(2000), .resetAuto, .setRPM(3000)])
     }
 
+    @Test("consecutive fire-and-forget resetAuto collapse to one")
+    func consecutiveResetAutoCollapse() {
+        // The handback watch retries resetAuto at 1 Hz; with a slow daemon those
+        // retries must not pile up behind each other (each one can take up to 30s).
+        let h = Harness()
+        let pump = FanCommandPump(queue: DispatchQueue(label: "test.pump")) { h.execute($0) }
+        pump.submit(.setRPM(1000))
+        h.firstStarted.wait()
+        for _ in 0..<5 { pump.submit(.resetAuto) }
+        h.releaseFirst.signal()
+        pump.flush()
+        #expect(h.recorded == [.setRPM(1000), .resetAuto])
+    }
+
     @Test("setMax and setFan are never collapsed away")
     func modeChangesPreserved() {
         let out = run(first: .setRPM(1000),

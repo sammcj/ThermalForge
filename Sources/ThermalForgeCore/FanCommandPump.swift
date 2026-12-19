@@ -54,11 +54,14 @@ public final class FanCommandPump: @unchecked Sendable {
     /// the newest keeps the fans tracking the CURRENT target instead of replaying a
     /// stale ramp. Off-main already prevents the UI freeze; this bounds queue depth.
     ///
-    /// The other three command kinds are NEVER coalesced or reordered — each is a
-    /// discrete mode change, not a point on a continuum:
+    /// The other three command kinds are NEVER reordered — each is a discrete mode
+    /// change, not a point on a continuum:
     ///   - `.resetAuto` hands control back to macOS; dropping it would strand the
     ///     fans in manual, and letting a later setRPM jump ahead would re-pin fans
-    ///     the user asked to release.
+    ///     the user asked to release. A fire-and-forget resetAuto directly behind
+    ///     another queued resetAuto is dropped: the queued one already does the
+    ///     job, and the handback watch's 1 Hz retries must not pile up behind a
+    ///     slow daemon.
     ///   - `.setMax` is a discrete "full blast" hold; collapsing it into an adjacent
     ///     RPM would silently lose the max request.
     ///   - `.setFan` targets ONE fan by index; a whole-system setRPM cannot stand in
@@ -68,6 +71,9 @@ public final class FanCommandPump: @unchecked Sendable {
         if onComplete == nil, case .setRPM = command,
            let last = pending.last, last.done == nil, case .setRPM = last.command {
             pending[pending.count - 1] = (command, nil)   // coalesce consecutive setRPM
+        } else if onComplete == nil, command == .resetAuto,
+                  let last = pending.last, last.command == .resetAuto {
+            // Already queued and idempotent: a second copy adds only latency.
         } else {
             pending.append((command, onComplete))
         }
