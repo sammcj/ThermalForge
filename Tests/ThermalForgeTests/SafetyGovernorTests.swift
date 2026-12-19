@@ -68,8 +68,27 @@ struct SafetyGovernorTests {
     func secondHighestTrip() {
         var g = SafetyGovernor()
         for _ in 0..<30 {
-            #expect(step(&g, seconds: 1, samples: samples(hotspot: [135, 80, 75])) == .none)
+            #expect(step(&g, seconds: 1, samples: samples(hotspot: [125, 80, 75])) == .none)
         }
+    }
+
+    @Test("two hot keys do trip: the second-highest is over the backstop")
+    func secondHighestOverThresholdTrips() {
+        var g = SafetyGovernor()
+        var tripped = false
+        for _ in 0..<11 {
+            if case .engage = step(&g, seconds: 1, samples: samples(hotspot: [125, 120, 75])) { tripped = true }
+        }
+        #expect(tripped)
+    }
+
+    @Test("a status snapshot is classified by key; unknown keys are ignored")
+    func snapshotClassification() {
+        let status = ThermalStatus(fans: [], temperatures: [
+            "Tp0d": 66, "Tg0a": 61, "TG0B": 33, "TS0P": 62, "TB0T": 33, "TAOL": 30,
+        ])
+        let byKey = Dictionary(uniqueKeysWithValues: status.safetySamples.map { ($0.key, $0.sensorClass) })
+        #expect(byKey == ["Tp0d": .hotspot, "Tg0a": .hotspot, "TS0P": .structure, "TB0T": .battery])
     }
 
     @Test("a single glitchy key cannot block clearing either")
