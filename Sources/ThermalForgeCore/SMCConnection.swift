@@ -202,6 +202,21 @@ public final class SMCConnection {
 
     // MARK: - Private
 
+    /// SMC result code for a key this machine doesn't have.
+    static let smcKeyNotFound: UInt8 = 0x84
+
+    /// The size to cache from a readKeyInfo reply, or nil when the reply isn't a
+    /// definite answer. Only success and key-not-found are fixed by firmware; any
+    /// other SMC error may be transient, and caching it would hide that key for
+    /// the life of the connection.
+    static func cacheableKeySize(result: UInt8, dataSize: UInt32) -> UInt32? {
+        switch result {
+        case 0: return dataSize
+        case smcKeyNotFound: return 0
+        default: return nil
+        }
+    }
+
     /// Cached data size for a key (0 = absent), or nil if the readKeyInfo call failed.
     private func keySize(_ code: UInt32) -> UInt32? {
         keySizesLock.lock()
@@ -213,9 +228,10 @@ public final class SMCConnection {
         var output = SMCParamStruct()
         input.key = code
         input.data8 = SMCCommand.readKeyInfo.rawValue
-        guard callSMC(&input, &output) == kIOReturnSuccess else { return nil }
+        guard callSMC(&input, &output) == kIOReturnSuccess,
+              let size = Self.cacheableKeySize(result: output.result, dataSize: output.keyInfo.dataSize)
+        else { return nil }
 
-        let size = output.keyInfo.dataSize
         keySizesLock.lock()
         keySizes[code] = size
         keySizesLock.unlock()

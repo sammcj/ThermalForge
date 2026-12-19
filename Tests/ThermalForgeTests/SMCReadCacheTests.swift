@@ -24,6 +24,18 @@ private func machSyscalls() -> Int32 {
 @Suite("SMC read cache")
 struct SMCReadCacheTests {
 
+    @Test("only a definite answer from the SMC is cached")
+    func cacheableKeySize() {
+        #expect(SMCConnection.cacheableKeySize(result: 0, dataSize: 4) == 4)
+        #expect(SMCConnection.cacheableKeySize(result: 0, dataSize: 0) == 0)
+        // kSMCKeyNotFound: the key is absent on this machine for good.
+        #expect(SMCConnection.cacheableKeySize(result: 0x84, dataSize: 0) == 0)
+        // Any other SMC error is transient as far as we know; never cache it,
+        // or one glitch hides a sensor or fan for the life of the connection.
+        #expect(SMCConnection.cacheableKeySize(result: 0x85, dataSize: 0) == nil)
+        #expect(SMCConnection.cacheableKeySize(result: 0x01, dataSize: 4) == nil)
+    }
+
     @Test("Cached reads return the same keys and values, with fewer Mach calls",
           .enabled(if: SMCConnection() != nil, "no AppleSMC on this machine"))
     func cachedStatusMatchesAndIsCheaper() throws {
